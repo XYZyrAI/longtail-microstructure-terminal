@@ -6,9 +6,27 @@ Built for **Superteam Earn × CoinGecko Long Tail Hackathon — Trading & Financ
 
 ---
 
-## Preview
+## Screenshots
 
-![LongTail Microstructure Terminal](./assets/terminal-preview.png)
+![Pool Microstructure & Basis Scanner](./assets/terminal-preview.png)
+
+![OHLCV Strategy Backtester & LP Risk](./assets/terminal-analytics.png)
+
+---
+
+## How CoinGecko API Is Used
+
+- **Server-Side CoinGecko Pro Proxy (`src/proxy/coingeckoClient.js`):** Supports `COINGECKO_PRO_API_KEY` (`x-cg-pro-api-key` -> `pro-api.coingecko.com`), `COINGECKO_DEMO_API_KEY` (`x-cg-demo-api-key`), and key-free public fallback with configurable TTL caching (`COINGECKO_CACHE_TTL_MS`). API keys remain strictly server-side.
+- **Endpoints Consumed:**
+  - `/onchain/networks/solana/trending_pools` — Real-time Solana pool reserve depth, 24h volume, fee APR, and turnover rankings.
+  - `/onchain/networks/solana/tokens/{mint}/pools` — Per-token Raydium, Orca, Meteora, and PumpSwap venue breakdown and DEX-vs-CEX basis spread (`bps`).
+  - `/onchain/networks/solana/pools/{pool}/ohlcv/{timeframe}` — Multi-timeframe candles (`minute`, `hour`, `day`) feeding the deterministic dual-SMA strategy backtester (`maxDrawdownPct`, `winRatePct`, `annualizedSharpe`).
+  - `/simple/price` — Global spot reference rates (`USD`, `EUR`, `JPY`) for DEX-vs-CEX basis calculation.
+
+## How Solana Is Used
+
+- **Solana Mainnet RPC & Address Safety (`src/solana/address.js`):** Strictly validates 32-byte Base58 SPL mint and wallet public keys and inspects mint/freeze authority flags via Solana Mainnet JSON-RPC (`SOLANA_RPC_URL`).
+- **Non-Custodial DEX Execution (`src/solana/jupiterClient.js`, `src/web/terminalUi.js`):** Queries Jupiter v6 quotes (`/v6/quote`), enforces configurable `MAX_SLIPPAGE_BPS` limits, builds unsigned `VersionedTransaction` swap payloads (`/v6/swap`) for Phantom / Solflare browser signing, and evaluates Raydium, Orca, Meteora, and PumpSwap pool depth + LP impermanent loss (`2*sqrt(r)/(1+r) - 1`).
 
 ---
 
