@@ -12,6 +12,10 @@ Built for **Superteam Earn × CoinGecko Long Tail Hackathon — Trading & Financ
 
 ![OHLCV Strategy Backtester & LP Risk](./assets/terminal-analytics.png)
 
+![JUP Meteora Pool Microstructure & 1d Backtest](./assets/terminal-jup-basis.png)
+
+![BONK Orca Pool Microstructure & 1h Backtest](./assets/terminal-bonk-backtest.png)
+
 ---
 
 ## How CoinGecko API Is Used
