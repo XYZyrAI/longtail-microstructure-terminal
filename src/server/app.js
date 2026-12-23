@@ -53,7 +53,7 @@ const ATTRIBUTION = Object.freeze({
  * Creates the LongTail Solana Microstructure & Trading Terminal HTTP server.
  * Proxies CoinGecko API requests server-side (never exposing keys) and serves Jupiter v6 swap routes.
  */
-export function createTradingServer ({ coingeckoClient, jupiterClient }) {
+export function createTradingServer ({ coingeckoClient, jupiterClient, referralChecker = null }) {
   return http.createServer(async (req, res) => {
     try {
       const reqUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`)
@@ -63,8 +63,21 @@ export function createTradingServer ({ coingeckoClient, jupiterClient }) {
         return sendJson(res, 200, {
           ok: true,
           service: 'longtail-microstructure-terminal',
-          coingeckoTier: coingeckoClient.getTier()
+          coingeckoTier: coingeckoClient.getTier(),
+          jupiterApiBase: jupiterClient.baseUrl
         })
+      }
+
+      if (req.method === 'GET' && pathname === '/api/referral-config') {
+        if (!referralChecker) {
+          return sendJson(res, 200, {
+            checkedAt: new Date().toISOString(),
+            wallet: null,
+            router: { configuredBps: 0, activeMints: {}, missingMints: [], ready: false, accounts: {} },
+            plugin: { configuredBps: 50, netIntegratorBps: 40, jupiterCutPct: 20, referralAccount: null, referralAccountInitialized: false, initializedFeeAtas: [], missingFeeAtas: [], ready: false, referralActive: false, scriptUrl: 'https://plugin.jup.ag/plugin-v1.js' }
+          })
+        }
+        return sendJson(res, 200, await referralChecker.getStatus())
       }
 
       if (req.method === 'GET' && pathname === '/') {
@@ -138,25 +151,53 @@ export function createTradingServer ({ coingeckoClient, jupiterClient }) {
         return sendJson(res, 200, { backtest, attribution: ATTRIBUTION })
       }
 
-      // Jupiter v6 Quote
+      // Jupiter Swap API v1 Quote (server-side verified referral fee)
       if (req.method === 'POST' && pathname === '/api/swap/quote') {
         const body = await readJsonBody(req)
-        const quote = await jupiterClient.getQuote(body)
-        return sendJson(res, 200, { quote, attribution: ATTRIBUTION })
+        const result = typeof jupiterClient.getQuoteWithReferral === 'function'
+          ? await jupiterClient.getQuoteWithReferral(body)
+          : { quote: await jupiterClient.getQuote(body), referral: { status: 'unconfigured', feeBpsApplied: 0, feeAccount: null } }
+        return sendJson(res, 200, { quote: result.quote, referral: result.referral, attribution: ATTRIBUTION })
       }
 
-      // Jupiter v6 Non-Custodial Swap Transaction Builder
+      // Jupiter Swap API v1 Non-Custodial Swap Transaction Builder
       if (req.method === 'POST' && pathname === '/api/swap/build') {
         const body = await readJsonBody(req)
-        const quoteResponse = body.quoteResponse || (await jupiterClient.getQuote(body))
+        let quoteResponse = body.quoteResponse
+        let referral = null
+        if (!quoteResponse) {
+          const result = typeof jupiterClient.getQuoteWithReferral === 'function'
+            ? await jupiterClient.getQuoteWithReferral(body)
+            : { quote: await jupiterClient.getQuote(body), referral: { status: 'unconfigured', feeBpsApplied: 0, feeAccount: null } }
+          quoteResponse = result.quote
+          referral = result.referral
+        } else if (typeof jupiterClient.resolveFee === 'function' && Number(quoteResponse?.platformFee?.feeBps || 0) > 0) {
+          const resolved = await jupiterClient.resolveFee({
+            inputMint: quoteResponse.inputMint,
+            outputMint: quoteResponse.outputMint
+          })
+          referral = {
+            status: resolved.status,
+            configuredBps: resolved.configuredBps,
+            feeBpsRequested: resolved.platformFeeBps,
+            feeBpsApplied: Number(quoteResponse?.platformFee?.feeBps || 0),
+            feeAccount: resolved.feeAccount,
+            feeMint: resolved.feeMint
+          }
+        }
+        const activeFeeAccount = referral?.status === 'active' && Number(quoteResponse?.platformFee?.feeBps || 0) > 0
+          ? referral.feeAccount
+          : null
         const swapTx = await jupiterClient.buildSwapTransaction({
           quoteResponse,
           userPublicKey: body.userPublicKey,
           wrapAndUnwrapSol: body.wrapAndUnwrapSol ?? true,
-          prioritizationFeeLamports: body.prioritizationFeeLamports ?? 'auto'
+          prioritizationFeeLamports: body.prioritizationFeeLamports ?? 'auto',
+          feeAccount: activeFeeAccount
         })
         return sendJson(res, 200, {
           quote: quoteResponse,
+          referral: referral || { status: 'unconfigured', feeBpsApplied: 0, feeAccount: null },
           swapTransaction: swapTx.swapTransaction,
           lastValidBlockHeight: swapTx.lastValidBlockHeight || null,
           attribution: ATTRIBUTION

@@ -71,7 +71,7 @@ describe('LongTail Solana Trading Terminal Integration', () => {
 
   const jupiterClient = new JupiterClient({
     fetchImpl: async (url) => {
-      if (String(url).includes('/v6/quote')) {
+      if (String(url).includes('/swap/v1/quote')) {
         return { ok: true, status: 200, json: async () => ({ inputMint: SOL_MINT, outputMint: USDC_MINT, outAmount: '18500000' }) }
       }
       return { ok: true, status: 200, json: async () => ({ swapTransaction: 'AQABTESTTX', lastValidBlockHeight: 320000000 }) }
@@ -84,11 +84,21 @@ describe('LongTail Solana Trading Terminal Integration', () => {
     const health = await (await dispatch(server, 'GET', '/health')).json()
     assert.equal(health.ok, true)
     assert.equal(health.coingeckoTier, 'pro')
+    assert.equal(health.jupiterApiBase, 'https://api.jup.ag/swap/v1')
+
+    const refCfg = await (await dispatch(server, 'GET', '/api/referral-config')).json()
+    assert.equal(refCfg.router.ready, false)
+    assert.equal(refCfg.plugin.ready, false)
+    assert.ok(!JSON.stringify(refCfg).includes(secretKey))
 
     const html = await (await dispatch(server, 'GET', '/')).text()
     assert.ok(!html.includes(secretKey))
     assert.ok(html.includes('https://www.coingecko.com/en/api'))
     assert.ok(html.includes('https://www.geckoterminal.com'))
+    assert.ok(html.includes('https://plugin.jup.ag/plugin-v1.js'))
+    assert.ok(html.includes('data-theme="dark"'))
+    assert.ok(html.includes('themeToggleBtn'))
+    assert.equal(html.includes('prefers-color-scheme'), false)
     assert.equal((html.match(/data-attribution="coingecko-geckoterminal"/g) || []).length, 3)
 
     const poolsJson = await (await dispatch(server, 'GET', `/api/analytics/pools?mint=${SOL_MINT}&coinId=solana`)).json()

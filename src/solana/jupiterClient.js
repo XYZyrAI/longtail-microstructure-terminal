@@ -1,20 +1,32 @@
 import { isValidSolanaAddress } from './address.js'
+import { DEFAULT_SWAP_V1_BASE } from './referralConfig.js'
 
 /**
- * Client for Jupiter v6 Solana Aggregator API (`/v6/quote` & `/v6/swap`).
+ * Client for Jupiter Swap API v1 (`https://api.jup.ag/swap/v1/quote` & `/swap`).
  * Strictly non-custodial: builds unsigned serialized VersionedTransactions for Phantom/Solflare signing.
+ * Supports live on-chain verified referral fees via `referralChecker` (fail-safe 0 bps when ATAs aren't initialized).
  */
 export class JupiterClient {
   constructor ({
-    baseUrl = 'https://quote-api.jup.ag/v6',
+    baseUrl = DEFAULT_SWAP_V1_BASE,
+    apiKey = '',
+    referralChecker = null,
     fetchImpl = globalThis.fetch,
     maxSlippageBps = 300,
     timeoutMs = 12_000
   } = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, '')
+    this.apiKey = String(apiKey || '').trim()
+    this.referralChecker = referralChecker
     this.fetchImpl = fetchImpl
     this.maxSlippageBps = maxSlippageBps
     this.timeoutMs = timeoutMs
+  }
+
+  _headers (extra = {}) {
+    const headers = { Accept: 'application/json', ...extra }
+    if (this.apiKey) headers['x-api-key'] = this.apiKey
+    return headers
   }
 
   validateQuoteParams ({ inputMint, outputMint, amount, slippageBps = 50 }) {
@@ -43,51 +55,97 @@ export class JupiterClient {
     }
   }
 
-  async getQuote (rawParams) {
+  async resolveFee ({ inputMint, outputMint }) {
+    if (!this.referralChecker) {
+      return {
+        platformFeeBps: 0,
+        feeAccount: null,
+        feeMint: null,
+        configuredBps: 0,
+        status: 'unconfigured'
+      }
+    }
+    return await this.referralChecker.resolveRouterFeeForPair({ inputMint, outputMint })
+  }
+
+  async getQuoteWithReferral (rawParams) {
     const params = this.validateQuoteParams(rawParams)
+    const fee = await this.resolveFee(params)
     const qs = new URLSearchParams({
       inputMint: params.inputMint,
       outputMint: params.outputMint,
       amount: params.amount,
       slippageBps: String(params.slippageBps)
     })
+    if (fee.platformFeeBps > 0 && fee.feeAccount) {
+      qs.set('platformFeeBps', String(fee.platformFeeBps))
+    }
+
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.timeoutMs)
     try {
       const res = await this.fetchImpl(`${this.baseUrl}/quote?${qs.toString()}`, {
         method: 'GET',
-        headers: { Accept: 'application/json' },
+        headers: this._headers(),
         signal: controller.signal
       })
       if (!res.ok) {
         const text = await res.text().catch(() => '')
         throw new Error(`Jupiter /quote HTTP ${res.status}: ${text.slice(0, 180)}`)
       }
-      return await res.json()
+      const quote = await res.json()
+      const appliedBps = Number(quote?.platformFee?.feeBps || 0)
+      return {
+        quote,
+        referral: {
+          status: fee.status,
+          configuredBps: fee.configuredBps,
+          feeBpsRequested: fee.platformFeeBps,
+          feeBpsApplied: appliedBps,
+          feeAccount: fee.feeAccount,
+          feeMint: fee.feeMint
+        }
+      }
     } finally {
       clearTimeout(timer)
     }
   }
 
-  async buildSwapTransaction ({ quoteResponse, userPublicKey, wrapAndUnwrapSol = true, prioritizationFeeLamports = 'auto' }) {
+  async getQuote (rawParams) {
+    const { quote } = await this.getQuoteWithReferral(rawParams)
+    return quote
+  }
+
+  async buildSwapTransaction ({
+    quoteResponse,
+    userPublicKey,
+    wrapAndUnwrapSol = true,
+    prioritizationFeeLamports = 'auto',
+    feeAccount = null
+  }) {
     if (!quoteResponse || !quoteResponse.outAmount) {
       throw new Error('Valid Jupiter quoteResponse is required')
     }
     if (!isValidSolanaAddress(userPublicKey)) {
       throw new Error(`Invalid userPublicKey Solana address: ${userPublicKey}`)
     }
+    const body = {
+      quoteResponse,
+      userPublicKey: userPublicKey.trim(),
+      wrapAndUnwrapSol: Boolean(wrapAndUnwrapSol),
+      dynamicComputeUnitLimit: true,
+      prioritizationFeeLamports
+    }
+    if (feeAccount && isValidSolanaAddress(feeAccount)) {
+      body.feeAccount = feeAccount.trim()
+    }
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.timeoutMs)
     try {
       const res = await this.fetchImpl(`${this.baseUrl}/swap`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          quoteResponse,
-          userPublicKey: userPublicKey.trim(),
-          wrapAndUnwrapSol: Boolean(wrapAndUnwrapSol),
-          prioritizationFeeLamports
-        }),
+        headers: this._headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(body),
         signal: controller.signal
       })
       if (!res.ok) {
