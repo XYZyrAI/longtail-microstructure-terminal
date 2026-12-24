@@ -45,6 +45,9 @@ export function renderTerminalHtml () {
     .cg-attribution { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 0.78rem; color: var(--muted); }
     .cg-attribution a { color: var(--link); text-decoration: none; }
     .cg-attribution a:hover { text-decoration: underline; }
+    .app-footer { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 0.78rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .app-footer a { color: var(--link); text-decoration: none; }
+    .app-footer a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -58,6 +61,7 @@ export function renderTerminalHtml () {
         <button class="theme-btn" id="themeToggleBtn" type="button">☀️ Light</button>
         <button class="wallet" id="connectWalletBtn" type="button">Connect Phantom / Solflare</button>
         <span id="walletAddr" class="muted"></span>
+        <span id="walletTrackWrap" class="muted" style="display:none;font-size:0.78rem;">· <a href="https://coinstats.app/r/partner/?utm_source=CoinStatsAffiliate&amp;utm_medium=aff&amp;utm_campaign=inf&amp;utm_id=CoinStatsAffiliate&amp;fpr=xyzyrai-35ccf9" target="_blank" rel="noopener noreferrer sponsored" style="color:var(--link);">Track watch-only on CoinStats</a> (affiliate link)</span>
       </div>
     </div>
 
@@ -105,6 +109,10 @@ export function renderTerminalHtml () {
         ${renderCoinGeckoAttribution('Reference Price &amp; Liquidity Feed')}
       </div>
     </div>
+
+    <footer class="app-footer" data-partner="coinstats">
+      <span>Optional multi-chain tracking (watch-only public addresses only — never share seed phrases): <a href="https://coinstats.app/r/partner/?utm_source=CoinStatsAffiliate&amp;utm_medium=aff&amp;utm_campaign=inf&amp;utm_id=CoinStatsAffiliate&amp;fpr=xyzyrai-35ccf9" target="_blank" rel="noopener noreferrer sponsored">CoinStats</a> (affiliate link — free tier available) · Free Solana-only: <a href="https://jup.ag/portfolio" target="_blank" rel="noopener noreferrer">Jupiter Portfolio</a></span>
+    </footer>
   </div>
   <script>
     (function initTheme () {
@@ -184,6 +192,7 @@ export function renderTerminalHtml () {
       const resp = await provider.connect();
       connectedPubkey = resp.publicKey.toString();
       document.getElementById('walletAddr').textContent = connectedPubkey.slice(0, 6) + '...' + connectedPubkey.slice(-4);
+      document.getElementById('walletTrackWrap').style.display = 'inline';
     });
     document.getElementById('scanPoolsBtn').addEventListener('click', async () => {
       const mint = document.getElementById('mintInput').value.trim();

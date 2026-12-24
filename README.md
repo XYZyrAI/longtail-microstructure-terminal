@@ -30,7 +30,7 @@ Built for **Superteam Earn × CoinGecko Long Tail Hackathon — Trading & Financ
 ## How Solana Is Used
 
 - **Solana Mainnet RPC & Address Safety (`src/solana/address.js`):** Strictly validates 32-byte Base58 SPL mint and wallet public keys and inspects mint/freeze authority flags via Solana Mainnet JSON-RPC (`SOLANA_RPC_URL`).
-- **Non-Custodial DEX Execution (`src/solana/jupiterClient.js`, `src/web/terminalUi.js`):** Queries Jupiter v6 quotes (`/v6/quote`), enforces configurable `MAX_SLIPPAGE_BPS` limits, builds unsigned `VersionedTransaction` swap payloads (`/v6/swap`) for Phantom / Solflare browser signing, and evaluates Raydium, Orca, Meteora, and PumpSwap pool depth + LP impermanent loss (`2*sqrt(r)/(1+r) - 1`).
+- **Non-Custodial DEX Execution (`src/solana/jupiterClient.js`, `src/web/terminalUi.js`):** Queries Jupiter Swap API v1 quotes (`/swap/v1/quote`), enforces configurable `MAX_SLIPPAGE_BPS` limits, builds unsigned `VersionedTransaction` swap payloads (`/swap/v1/swap`) for Phantom / Solflare browser signing, embeds the integrated Jupiter Plugin Quick-Swap widget, and evaluates Raydium, Orca, Meteora, and PumpSwap pool depth + LP impermanent loss (`2*sqrt(r)/(1+r) - 1`).
 
 ---
 
@@ -45,7 +45,7 @@ Built for **Superteam Earn × CoinGecko Long Tail Hackathon — Trading & Financ
   - **OHLCV Momentum Backtester:** Deterministic dual-SMA strategy evaluation over CoinGecko Onchain OHLCV candles with explicit DEX fee & slippage assumptions (total return %, win rate, max drawdown %, annualized Sharpe).
 - **Non-Custodial Solana Execution (`src/solana/jupiterClient.js`, `src/solana/address.js`):**
   - Base58 32-byte Solana mint & wallet address validation.
-  - Jupiter v6 quote (`/v6/quote`) & unsigned `VersionedTransaction` builder (`/v6/swap`) with slippage bounds (`MAX_SLIPPAGE_BPS`).
+  - Jupiter Swap API v1 quote (`/swap/v1/quote`) & unsigned `VersionedTransaction` builder (`/swap/v1/swap`) with slippage bounds (`MAX_SLIPPAGE_BPS`) plus integrated Jupiter Plugin Quick-Swap.
   - Phantom / Solflare browser wallet connect (`src/web/terminalUi.js`).
 - **Mandatory Attribution:**
   - Displays CoinGecko API & GeckoTerminal attribution with active links (`https://www.coingecko.com/en/api` and `https://www.geckoterminal.com`) across every data panel and API payload.
@@ -70,3 +70,15 @@ Open `http://127.0.0.1:3040/` in a browser with Phantom or Solflare installed.
 ## Attribution
 
 Data powered by [CoinGecko API](https://www.coingecko.com/en/api) and on-chain DEX data provided by [GeckoTerminal](https://www.geckoterminal.com).
+
+---
+
+## Optional: Multi-Chain Portfolio Tracking
+
+*Disclosure: The CoinStats link below is an affiliate link. Upgrading to a paid CoinStats plan through it may earn XYZyrAI a commission at no extra cost to you. This app works identically without it.*
+
+For tracking holdings across Solana, EVM chains, and centralized exchanges, only ever use **watch-only public wallet addresses or read-only exchange API keys** — never import seed phrases or private keys into any tracker.
+
+- **CoinStats** (multi-chain + read-only CEX API tracking, free tier available): [Open CoinStats](https://coinstats.app/r/partner/?utm_source=CoinStatsAffiliate&utm_medium=aff&utm_campaign=inf&utm_id=CoinStatsAffiliate&fpr=xyzyrai-35ccf9) *(affiliate link)*
+- **Free Solana-only alternative:** [Jupiter Portfolio](https://jup.ag/portfolio)
+- **Free unlimited watch-only SOL + EVM alternative:** [Zerion](https://app.zerion.io/)
