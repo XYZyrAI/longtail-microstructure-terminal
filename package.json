@@ -1,7 +1,7 @@
 {
   "name": "longtail-microstructure-terminal",
   "version": "1.0.0",
-  "description": "Solana DeFi Trading & Market Microstructure Terminal powered by CoinGecko Onchain API & Jupiter v6",
+  "description": "Solana DeFi Trading & Market Microstructure Terminal powered by CoinGecko Onchain API & Jupiter Swap API v1 (Swap V2 / Plugin)",
   "type": "module",
   "main": "src/index.js",
   "engines": {
